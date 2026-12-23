@@ -1,0 +1,14 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+  X-Content-Type-Options: nosniff
+
+/data/*
+  Cache-Control: public, max-age=3600
+
+/data/NeuroPulse-Original-jit-modules.zip
+  Cache-Control: no-cache
+
+/st-jit/*
+  Cache-Control: public, max-age=3600

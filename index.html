@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeuroPulse Studio · 원본 TCD 시뮬레이터 웹 실행</title>
+<meta name="description" content="Windows용 NeuroPulse Studio 3.2(TCD.exe)를 Boxedwine WebAssembly로 브라우저에서 그대로 실행합니다. 프로브를 마우스로 잡고 각도와 위치를 조절해 실제 원본 파형 모델을 연습하세요.">
+<meta name="theme-color" content="#06101a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b1b28'/%3E%3Cpath d='M8 34h11l6-15 8 28 7-20 5 7h11' fill='none' stroke='%236cf5cb' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#06101a;--panel:#0d1f2d;--panel2:#102838;--line:rgba(152,207,222,.17);--line2:rgba(152,207,222,.3);
+  --text:#eef8fa;--muted:#91adba;--mint:#6cf5cb;--cyan:#4bd9f5;--amber:#ffd36b;--coral:#ff8a8a;
+  --sans:"Pretendard Variable","Pretendard","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  --mono:"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--bg);color:var(--text);font-family:var(--sans)}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--mint)}
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(1000px 550px at 50% -10%,rgba(47,149,160,.17),transparent 65%),#06101a}
+.bar{flex:0 0 56px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(6,17,27,.93);backdrop-filter:blur(14px);position:relative;z-index:40}
+.brand{display:flex;align-items:center;gap:11px;min-width:0}
+.logo{width:36px;height:36px;flex:0 0 auto;border-radius:11px;border:1px solid rgba(108,245,203,.32);background:linear-gradient(145deg,rgba(108,245,203,.18),rgba(75,217,245,.06));display:grid;place-items:center;box-shadow:inset 0 0 18px rgba(108,245,203,.06)}
+.logo svg{width:26px;height:26px;fill:none;stroke:var(--mint);stroke-width:3.1;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(108,245,203,.45))}
+.brand b{font-size:15px;letter-spacing:.03em;line-height:1.1;display:block;white-space:nowrap}
+.brand small{display:block;margin-top:4px;font-family:var(--mono);font-size:8.5px;letter-spacing:.2em;color:var(--mint);white-space:nowrap}
+.bar-mid{display:flex;align-items:center;gap:11px;min-width:0;justify-content:center}
+.run-pill{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border-radius:99px;border:1px solid var(--line);background:rgba(16,40,56,.7);font-size:11px;color:#c3dbe4;font-weight:700;white-space:nowrap}
+.run-dot{width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 9px rgba(255,211,107,.6)}
+.run-dot.loading{animation:blink 1.3s ease-in-out infinite}
+.run-dot.live{background:var(--mint);box-shadow:0 0 9px rgba(108,245,203,.75)}
+@keyframes blink{50%{opacity:.3}}
+.tech{font-family:var(--mono);font-size:9.5px;color:#7794a3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.bar-btn{appearance:none;border:1px solid var(--line2);background:rgba(17,43,60,.72);border-radius:9px;padding:7px 11px;font-size:11.5px;font-weight:700;color:#d4e9ef;display:inline-flex;align-items:center;gap:6px;transition:.16s;white-space:nowrap}
+.bar-btn:hover{border-color:rgba(108,245,203,.5);background:rgba(24,58,75,.88);color:#fff}
+.bar-btn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.bar-btn[aria-pressed="true"]{border-color:rgba(108,245,203,.48);color:var(--mint);background:rgba(108,245,203,.08)}
+.stage{position:relative;flex:1 1 auto;min-height:0;background:#06101a;overflow:hidden}
+#appFrame{display:block;width:100%;height:100%;border:0;background:#06101a}
+.loader{position:absolute;inset:0;z-index:20;display:grid;place-items:center;overflow:auto;padding:28px 20px;background:radial-gradient(900px 540px at 72% 24%,rgba(35,147,155,.17),transparent 65%),radial-gradient(700px 500px at 16% 85%,rgba(35,95,166,.13),transparent 65%),#06101a;transition:opacity .65s ease,visibility .65s}
+.loader::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.26;background-image:linear-gradient(rgba(125,183,200,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(125,183,200,.055) 1px,transparent 1px);background-size:62px 62px;mask-image:linear-gradient(to bottom,black,transparent 82%)}
+body.ready .loader{opacity:0;visibility:hidden;pointer-events:none}
+.loading-card{position:relative;width:min(760px,100%);background:linear-gradient(155deg,rgba(17,41,57,.95),rgba(7,21,33,.97));border:1px solid rgba(152,207,222,.2);border-radius:26px;padding:31px 34px 27px;box-shadow:0 35px 95px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.05)}
+.loading-kicker{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--mint);font-weight:600;margin-bottom:13px;display:flex;align-items:center;gap:9px}
+.loading-kicker::before{content:"";width:25px;height:1px;background:var(--mint);opacity:.7}
+.loading-card h1{margin:0 0 15px;font-size:clamp(27px,3vw,40px);line-height:1.25;letter-spacing:-.05em;font-weight:800;color:#f4fbfd}
+.loading-card h1 span{color:var(--mint);background:linear-gradient(100deg,#b9ffeb,#62ebd0 58%,#4bd9f5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.loading-card>p{margin:0;color:#b6ced8;font-size:13.5px;line-height:1.8;word-break:keep-all}
+.loading-card>p b{color:#fff}
+.load-progress{margin-top:23px;height:7px;border-radius:99px;background:rgba(145,193,210,.14);overflow:hidden;position:relative}
+#barFill{height:100%;width:4%;border-radius:inherit;background:linear-gradient(90deg,#6cf5cb,#4bd9f5);box-shadow:0 0 16px rgba(108,245,203,.38);transition:width .5s ease;position:relative;overflow:hidden}
+#barFill::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.38),transparent);transform:translateX(-100%);animation:shimmer 1.5s linear infinite}
+@keyframes shimmer{to{transform:translateX(100%)}}
+.load-meta{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-top:9px;font-size:11px;color:#9ab8c5}
+#stageText{font-weight:650;color:#d7ebf1}
+#elapsed{font-family:var(--mono);font-size:10.5px;color:#7fa1b1;white-space:nowrap}
+.loading-notes{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.loading-notes span{font-size:10.5px;color:#a9c3ce;border:1px solid var(--line);border-radius:99px;padding:5px 9px;background:rgba(18,43,59,.55)}
+.loading-notes b{color:var(--amber)}
+.loader-tip{margin-top:18px;padding:12px 14px;border-radius:12px;border:1px solid rgba(108,245,203,.22);background:rgba(108,245,203,.065);font-size:11.5px;line-height:1.7;color:#bcd7df;word-break:keep-all}
+.loader-tip b{color:var(--mint)}
+.loader-tip em{font-style:normal;color:#fff;font-weight:700;border-bottom:1px dotted rgba(108,245,203,.6)}
+.loader-foot{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:14px;font-size:10px;color:#718f9e}
+.loader-foot a{color:#91cfd1;text-underline-offset:3px}
+/* After the original guest window exists, stop covering it: Chromium may throttle an
+   entirely occluded iframe. Keep only a compact progress dock while the original
+   executable paints its splash and full workspace. */
+body.warming .loader{place-items:end center;background:transparent;pointer-events:none;padding:0 12px 15px;overflow:hidden}
+body.warming .loader::before{display:none}
+body.warming .loading-card{width:min(560px,100%);padding:12px 16px 11px;border-radius:14px;background:rgba(6,20,30,.94);backdrop-filter:blur(14px);box-shadow:0 14px 45px rgba(0,0,0,.46)}
+body.warming .loading-kicker{display:none}
+body.warming .loading-card h1{font-size:15px;line-height:1.35;margin:0 0 3px;letter-spacing:-.025em}
+body.warming .loading-card h1 br{display:none}
+body.warming .loading-card h1 span{margin-left:.24em}
+body.warming .loading-card>p,
+body.warming .loading-notes,
+body.warming .loader-tip,
+body.warming .loader-foot{display:none}
+body.warming .load-progress{margin-top:8px;height:5px}
+body.warming .load-meta{margin-top:6px;font-size:10px}
+body.warming .ready-tip{display:none}
+.ready-tip{position:absolute;z-index:12;left:50%;bottom:20px;transform:translate(-50%,16px);max-width:min(94%,760px);display:flex;align-items:center;gap:12px;padding:11px 12px 11px 15px;border-radius:13px;border:1px solid rgba(108,245,203,.3);background:rgba(6,20,30,.93);box-shadow:0 16px 50px rgba(0,0,0,.45);font-size:11.5px;line-height:1.6;color:#cde2e9;opacity:0;pointer-events:none;transition:.4s;backdrop-filter:blur(14px);white-space:nowrap}
+.ready-tip b{color:var(--mint)}
+body.ready .ready-tip{opacity:1;transform:translate(-50%,0);pointer-events:auto;animation:tipOut .6s ease 16s forwards}
+body.guide-open .ready-tip{opacity:0;pointer-events:none;animation:none}
+@keyframes tipOut{to{opacity:0;transform:translate(-50%,10px);pointer-events:none}}
+.ready-tip button{appearance:none;border:0;background:rgba(152,207,222,.1);color:#b9d2dc;border-radius:7px;width:23px;height:23px;flex:0 0 auto;display:grid;place-items:center;font-size:14px;line-height:1}
+.guide{position:absolute;z-index:25;top:10px;right:10px;bottom:10px;width:min(382px,calc(100vw - 20px));display:flex;flex-direction:column;background:linear-gradient(160deg,rgba(15,38,53,.985),rgba(7,21,33,.99));border:1px solid rgba(140,203,219,.24);border-radius:19px;box-shadow:0 25px 80px rgba(0,0,0,.6);transform:translateX(calc(100% + 25px));opacity:0;visibility:hidden;transition:transform .3s ease,opacity .25s ease,visibility .3s}
+body.guide-open .guide{transform:translateX(0);opacity:1;visibility:visible}
+.guide-head{padding:17px 17px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.guide-head small{display:block;font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--mint);font-weight:600;margin-bottom:4px}
+.guide-head h2{margin:0;font-size:19px;letter-spacing:-.035em;line-height:1.3}
+.guide-close{appearance:none;border:1px solid var(--line);background:rgba(20,46,62,.65);width:29px;height:29px;border-radius:8px;font-size:16px;color:#a9c4d0;display:grid;place-items:center;flex:0 0 auto}
+.guide-close:hover{color:#fff;border-color:rgba(108,245,203,.4)}
+.guide-body{padding:14px 16px 19px;overflow:auto}
+.guide-intro{margin:0 0 13px;font-size:12px;line-height:1.75;color:#b6d0d9;word-break:keep-all}
+.g-step{display:flex;gap:10px;padding:10px 0;border-top:1px solid rgba(152,207,222,.1)}
+.g-step:first-of-type{border-top:0;padding-top:2px}
+.g-num{flex:0 0 auto;width:24px;height:24px;border-radius:8px;background:rgba(108,245,203,.11);border:1px solid rgba(108,245,203,.18);color:var(--mint);font-family:var(--mono);font-size:10px;display:grid;place-items:center;margin-top:1px}
+.g-step b{display:block;font-size:12px;color:#edf9fb;line-height:1.45;margin-bottom:2px}
+.g-step span{display:block;font-size:11px;line-height:1.7;color:#a9c4cf;word-break:keep-all}
+.g-step em{font-style:normal;color:var(--mint);font-weight:700}
+.g-callout{margin-top:13px;padding:11px 12px;border-radius:11px;background:rgba(255,211,107,.06);border:1px solid rgba(255,211,107,.19);font-size:10.8px;line-height:1.7;color:#d8caa5;word-break:keep-all}
+.g-callout b{color:#ffe4a3}
+.g-guide-link{display:inline-block;margin-top:12px;font-size:11px;font-weight:700;color:var(--mint)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:900px){.tech{display:none}.bar{padding:0 11px;gap:8px}.bar-btn{padding:7px 8px;font-size:10.5px}.brand b{font-size:13px}.brand small{font-size:7.5px}.logo{width:32px;height:32px}.ready-tip{white-space:normal;bottom:10px;width:calc(100% - 20px);font-size:10.5px}}
+@media(max-width:600px){.bar{flex-basis:50px}.brand small{display:none}.bar-btn span.long{display:none}.loading-card{padding:24px 19px 21px;border-radius:20px}.loading-card>p{font-size:12.5px}.loader{padding:14px 11px;align-items:start}.loading-card{margin-top:9px}.load-meta{align-items:flex-start;flex-direction:column;gap:3px}.loading-notes span{border-radius:9px}.ready-tip{padding:9px 9px 9px 11px;gap:7px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M5 26h9l4.7-11.5 7.2 22 5.3-15.5 3.6 5H43"/></svg></span>
+      <span><b>NEUROPULSE STUDIO</b><small>ORIGINAL · WEB</small></span>
+    </div>
+    <div class="bar-mid">
+      <span class="run-pill"><i class="run-dot loading" id="runDot"></i><span id="statusText">원본 실행 준비 중…</span></span>
+      <span class="tech">NeuroPulse Studio 3.2 · TCD.exe · Boxedwine x86 → WebAssembly</span>
+    </div>
+    <div class="bar-actions">
+      <button type="button" class="bar-btn" id="guideBtn" aria-pressed="false" aria-controls="guide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17v.01M9.2 9a2.9 2.9 0 1 1 4.2 2.6c-1 .6-1.4 1.2-1.4 2.4"/><circle cx="12" cy="12" r="9"/></svg><span>프로브 조작 안내</span>
+      </button>
+      <button type="button" class="bar-btn" id="fsBtn" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M8 21H3v-5m13 5h5v-5"/></svg><span class="long">전체화면</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <iframe id="appFrame" title="NeuroPulse Studio 3.2 원본 TCD 시뮬레이터 (Boxedwine WebAssembly 실행)" allow="fullscreen; autoplay" src="about:blank"></iframe>
+
+    <div class="loader" id="loader" role="status" aria-live="polite">
+      <section class="loading-card">
+        <div class="loading-kicker">NEUROPULSE STUDIO · ORIGINAL WEB</div>
+        <h1>원본 TCD 시뮬레이터를<br><span>브라우저 안에서 실행 중입니다.</span></h1>
+        <p>Windows용 <b>NeuroPulse Studio 3.2 (TCD.exe)</b>를 x86 가상화로 <b>그대로</b> 실행합니다. 따로 다시 만든 모형이 아니라, 프로브를 마우스로 잡고 각도를 조절하면 <b>원본 프로그램의 파형·혈관 모델이 직접 반응</b>합니다.</p>
+        <div class="load-progress" aria-hidden="true"><div id="barFill"></div></div>
+        <div class="load-meta"><span id="stageText">가상 머신과 파일시스템 준비 중…</span><span id="elapsed">0초 경과</span></div>
+        <div class="loading-notes">
+          <span>첫 실행은 코드 변환 때문에 <b>약 1~3분</b> 걸릴 수 있습니다</span>
+          <span>PC·Wi-Fi 권장 · 최초 약 154MB 다운로드</span>
+        </div>
+        <div class="loader-tip"><b>시작되면:</b> 프로브의 <em>초록색 끝 고리</em>를 왼쪽 클릭한 채 드래그해 각도를 바꾸고, 프로브의 <em>둥근 몸통</em>을 드래그해 얼굴 위치를 옮겨 보세요. 각도와 창 위치에 따라 파형이 잡히거나 작아지고, 사라지는 것을 원본 그대로 연습할 수 있습니다.</div>
+        <div class="loader-foot"><span>원본 바이너리 무수정 실행 · Boxedwine 26R2 (GPLv2+)</span><span><a id="directLink" href="st-jit/boxedwine.html" target="_blank" rel="noopener">엔진 화면 직접 열기</a></span></div>
+      </section>
+    </div>
+
+    <div class="ready-tip" id="readyTip" role="note">
+      <span><b>초록 고리</b>를 드래그하면 각도, <b>몸통</b>을 드래그하면 탐촉자 위치가 바뀝니다. 화면을 한 번 클릭하면 마우스·키보드·소리가 활성화됩니다.</span>
+      <button type="button" id="tipClose" aria-label="팁 닫기">×</button>
+    </div>
+
+    <aside class="guide" id="guide" aria-label="원본 프로그램 프로브 조작 안내" aria-hidden="true">
+      <div class="guide-head">
+        <div><small>ORIGINAL CONTROL GUIDE</small><h2>프로브 조작 안내</h2></div>
+        <button type="button" class="guide-close" id="guideClose" aria-label="안내 닫기">×</button>
+      </div>
+      <div class="guide-body">
+        <p class="guide-intro">지금 보고 있는 것은 이전의 간단한 재구현이 아니라 <b>원본 NeuroPulse Studio 3.2의 TCD.exe</b>입니다. 원본 설명서의 마우스 조작은 다음과 같습니다.</p>
+        <div class="g-step"><span class="g-num">1</span><div><b>프로브 각도 조절 (기울이기)</b><span>프로브 케이싱 끝의 <em>초록색 고리</em>를 왼쪽 클릭한 채 드래그합니다. 각도가 바뀌면 도플러 시프트와 파형의 크기·방향이 달라지고, 혈관을 벗어나면 신호가 약해지거나 사라집니다.</span></div></div>
+        <div class="g-step"><span class="g-num">2</span><div><b>프로브 위치 이동 (창 찾기)</b><span>프로브 앞쪽의 <em>둥근 몸통(얼굴 부분)</em>을 왼쪽 클릭한 채 드래그합니다. 기본 추적 모드에서는 위치를 옮길 때 각도도 함께 조절되어 샘플 볼륨을 대략 같은 곳에 유지합니다. 측두창을 벗어나면 신호가 급격히 작아지는 것을 직접 확인할 수 있습니다.</span></div></div>
+        <div class="g-step"><span class="g-num">3</span><div><b>깊이·게인·파워·PRF</b><span>스펙트럼 아래 <em>DEPTH · S.V. · PRF · GAIN · PWR · SWEEP</em>의 위/아래 칸을 클릭합니다. 도플러/탐촉자 그림 위에서 마우스 휠로도 깊이를 바꿀 수 있습니다.</span></div></div>
+        <div class="g-step"><span class="g-num">4</span><div><b>혈관 선택과 병변 메뉴</b><span>혈관 그림의 원 표시를 클릭하면 해당 위치로 탐촉자가 조절됩니다. 병변 타원을 우클릭(터치홀드)하면 협착·혈관경련 등을 고르는 메뉴가 열립니다. 우측 <em>Control Deck</em>의 01~13 모듈과 하단 도구 도크도 원본 그대로 작동합니다.</span></div></div>
+        <div class="g-step"><span class="g-num">5</span><div><b>고정·수동 측정·청진</b><span>Freeze로 스펙트럼을 멈춘 뒤 파형 위를 드래그하면 커서로 PSV·EDV·평균속도를 직접 읽을 수 있습니다. AUDIO 버튼과 화면 클릭으로 소리를 활성화할 수 있습니다.</span></div></div>
+        <div class="g-callout"><b>첫 실행이 느린 이유</b><br>브라우저가 원본 x86 코드를 WebAssembly로 바꾸면서 PC에 따라 약 1~3분 준비합니다. 하단의 작은 진행창이 나타나고 원본 시작 화면이 보이면 <b>화면을 한 번 클릭</b>해 주세요. 로딩 중에는 이 탭을 닫지 마세요.</div>
+        <div class="g-callout"><b>교육용 안내</b><br>원본 프로그램은 교육·시뮬레이션용입니다. 실제 환자의 진단이나 치료에는 사용하지 마세요.</div>
+        <a class="g-guide-link" href="st-jit/boxedwine.html" target="_blank" rel="noopener">엔진 기본 화면 직접 열기 (문제 해결용)</a>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var QS = 'root=TinyCore15Wine11.0-web.zip&app=NeuroPulse-Original.zip&p=TCD.exe&auto=true&wine-override=nomono&resolution=1920x1080&rootBase=../data/&appBase=../data/';
+  var ENGINE = 'st-jit/boxedwine.html?' + QS;
+  var frame = document.getElementById('appFrame');
+  var loader = document.getElementById('loader');
+  var barFill = document.getElementById('barFill');
+  var stageText = document.getElementById('stageText');
+  var elapsedEl = document.getElementById('elapsed');
+  var statusText = document.getElementById('statusText');
+  var runDot = document.getElementById('runDot');
+  var guide = document.getElementById('guide');
+  var guideBtn = document.getElementById('guideBtn');
+  var fsBtn = document.getElementById('fsBtn');
+  var readyShown = false;
+  var warming = false;
+  var userKickAttached = false;
+  var started = performance.now();
+  var currentStage = -1;
+
+  document.getElementById('directLink').href = ENGINE;
+
+  function seconds(){ return Math.floor((performance.now() - started) / 1000); }
+
+  function readEngineOutput(){
+    try {
+      var doc = frame.contentDocument;
+      if (!doc) return '';
+      var out = doc.getElementById('output');
+      if (out && typeof out.value === 'string') return out.value;
+      if (doc.body) return doc.body.innerText || '';
+    } catch (err) { /* cross-origin before first load */ }
+    return '';
+  }
+
+  function attachUserKick(){
+    if (userKickAttached) return;
+    try {
+      var doc = frame.contentDocument;
+      if (!doc) return;
+      userKickAttached = true;
+      // If the reader can already interact with the original window (click/tap/key),
+      // dismiss the compact wait dock immediately. It never blocks pointer events.
+      doc.addEventListener('pointerdown', function(){ if (warming && !readyShown) finish(); }, true);
+      frame.contentWindow.addEventListener('keydown', function(){ if (warming && !readyShown) finish(); }, true);
+    } catch (err) {}
+  }
+
+  function finish(){
+    if (readyShown) return;
+    readyShown = true;
+    barFill.style.width = '100%';
+    stageText.textContent = '원본 프로그램 준비 완료';
+    statusText.textContent = '원본 실행 중';
+    runDot.className = 'run-dot live';
+    setTimeout(function(){
+      document.body.classList.add('ready');
+      loader.setAttribute('aria-hidden', 'true');
+      try { frame.focus(); } catch (err) {}
+    }, 2200);
+  }
+
+  function tick(){
+    if (readyShown) return;
+    var out = readEngineOutput();
+    var elapsed = seconds();
+    attachUserKick();
+    var stage = 0;
+    var label = '가상 머신과 파일시스템 준비 중…';
+    if (out.indexOf('Launching "/bin/wine"') >= 0 || out.indexOf('first JIT block') >= 0) { stage = 1; label = 'Wine 11.0 부팅 중…'; }
+    if (out.indexOf('Showing Window') >= 0) { stage = 2; label = '원본 TCD.exe 실행 · 코드 변환(JIT) 중…'; }
+    var loops = (out.match(/ran main loop/g) || []).length;
+    var audioStarted = out.indexOf('openAudio') >= 0 || out.indexOf('Audio output') >= 0;
+    // Boxedwine can emit an early main-loop marker while the guest is still on its
+    // purple startup/splash screen. Once that first marker appears, stop covering the
+    // iframe with an opaque loader (an occluded iframe can be throttled), show a compact
+    // non-blocking status dock, and finish on audio ready or a user click/keypress.
+    // (Do not mark ready merely because time passed: the original splash may be
+    // waiting for a click, and the status should stay amber until it is dismissed.)
+    if (!warming && (loops >= 1 || elapsed > 58)) {
+      warming = true;
+      document.body.classList.add('warming');
+      stageText.textContent = '원본 TCD.exe 화면 초기화 중…';
+      statusText.textContent = '원본 화면 준비 중…';
+    }
+    if (warming) {
+      if (audioStarted) { finish(); return; }
+      stage = 2;
+    }
+    var pct;
+    if (stage === 0) pct = Math.min(14, 4 + elapsed * 0.35);
+    else if (stage === 1) pct = Math.min(24, 14 + Math.max(0, elapsed - 5) * 0.5);
+    else if (stage === 2) pct = Math.min(94, 24 + Math.max(0, elapsed - 14) * 0.72);
+    else pct = 97;
+    if (stage !== currentStage) {
+      currentStage = stage;
+      stageText.textContent = stage === 2 && elapsed > 75 ? '원본 TCD.exe 코드 변환(JIT) 중… 거의 다 되었습니다' : label;
+      if (!warming) statusText.textContent = stage === 0 ? '가상 머신 준비 중…' : stage === 1 ? 'Wine 부팅 중…' : stage === 2 ? '원본 TCD 실행 준비 중…' : '화면 준비 중…';
+    }
+    barFill.style.width = pct.toFixed(1) + '%';
+    elapsedEl.textContent = elapsed + '초 경과' + (elapsed > 110 ? ' · 조금만 더 기다려 주세요' : '');
+    if (warming) {
+      stageText.textContent = elapsed > 60 ? '원본 시작 화면이 보이면 화면을 한 번 클릭하세요' : '원본 TCD.exe 화면 초기화 중…';
+    }
+    setTimeout(tick, 320);
+  }
+
+  frame.addEventListener('load', function(){
+    // The frame has loaded its shell. All player controls remain available; host styling stays in the engine CSS.
+    try { frame.contentWindow.focus(); } catch (err) {}
+  });
+  frame.src = ENGINE;
+  tick();
+
+  function setGuide(open){
+    document.body.classList.toggle('guide-open', open);
+    guideBtn.setAttribute('aria-pressed', open ? 'true' : 'false');
+    guide.setAttribute('aria-hidden', open ? 'false' : 'true');
+    if (open) guide.querySelector('.guide-close').focus();
+  }
+  guideBtn.addEventListener('click', function(){ setGuide(!document.body.classList.contains('guide-open')); });
+  document.getElementById('guideClose').addEventListener('click', function(){ setGuide(false); guideBtn.focus(); });
+  document.getElementById('tipClose').addEventListener('click', function(){ document.getElementById('readyTip').style.display = 'none'; });
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && document.body.classList.contains('guide-open')) { setGuide(false); guideBtn.focus(); } });
+
+  fsBtn.addEventListener('click', function(){
+    var stage = document.getElementById('stage');
+    if (!document.fullscreenElement) {
+      if (stage.requestFullscreen) stage.requestFullscreen().catch(function(){});
+      else if (frame.requestFullscreen) frame.requestFullscreen().catch(function(){});
+    } else if (document.exitFullscreen) document.exitFullscreen();
+  });
+  document.addEventListener('fullscreenchange', function(){
+    fsBtn.setAttribute('aria-pressed', document.fullscreenElement ? 'true' : 'false');
+    var label = fsBtn.querySelector('span'); if (label) label.textContent = document.fullscreenElement ? '전체화면 종료' : '전체화면';
+    window.dispatchEvent(new Event('resize'));
+  });
+})();
+</script>
+</body>
+</html>
